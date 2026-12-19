@@ -139,6 +139,7 @@ internal sealed class DockApp
         foreach (var s in screens) s.Start(_live, _settings.Genie);
         LoadBareWallpapers();
         _tracker.Start();
+        ShowActive(GetForegroundWindow());
         UpdateVisible();
         QueueFullScreenCheck();
     }
@@ -213,7 +214,7 @@ internal sealed class DockApp
         _settings.Save();
 
         var style = GlassStyle.From(_settings);
-        bool resized = style.IconSize != _style.IconSize;
+        bool resized = style.IconSize != _style.IconSize || style.Dark != _style.Dark; // both need new icons
         if (style != _style)
         {
             _style = style;
@@ -451,6 +452,13 @@ internal sealed class DockApp
         return !IsZoomed(h) || (r.ToRectangle() == screen && (style & WS_THICKFRAME) == 0);
     }
 
+    /// <summary>Lights up the app a window belongs to. A dialog counts as the window that owns it.</summary>
+    private void ShowActive(nint h)
+    {
+        for (int i = 0; i < 16 && h != 0 && GetWindow(h, GW_OWNER) is var owner and not 0; i++) h = owner;
+        Each(e => e.Post(() => e.Scene.SetActive(h)));
+    }
+
     // ---- Messages ----
 
     private void OnWinEvent(nint hook, uint ev, nint h, int obj, int child, uint thread, uint time)
@@ -468,6 +476,7 @@ internal sealed class DockApp
         if (ev == 0x0003)
         {
             foreach (var s in _screens) s.ClosePanels(); // something else is being used
+            ShowActive(h);
             _corners.Update(); // at once: the window that came forward now covers its corner pieces
             SetTimer(_controller, CornersTimer, 60, 0); // and again, in case Windows reorders only after saying so
         }

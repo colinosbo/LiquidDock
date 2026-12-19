@@ -33,6 +33,7 @@ internal sealed class AppTracker : IDisposable
 
     private readonly Settings _settings;
     private readonly List<LookSet> _sets;
+    private readonly bool _black;
     private SystemStatus? _status;
     private bool _binFull;
     private long _binLooked = -10_000;
@@ -59,6 +60,7 @@ internal sealed class AppTracker : IDisposable
     public AppTracker(Settings settings, GlassStyle style, IEnumerable<float> scales)
     {
         _settings = settings;
+        _black = style.Dark;
         _sets = scales.Select(s => new LookSet(s, IconImage.SizeFor(style, s))).ToList();
         _thread = new Thread(Run) { IsBackground = true, Name = "App tracker" };
         _thread.SetApartmentState(ApartmentState.STA);
@@ -136,11 +138,11 @@ internal sealed class AppTracker : IDisposable
         _status = s;
         foreach (var set in _sets)
         {
-            if (old is null || old.Time != s.Time || old.Date != s.Date) set.ClockIcon = s.ClockTile(set.IconSize);
+            if (old is null || old.Time != s.Time || old.Date != s.Date) set.ClockIcon = s.ClockTile(set.IconSize, _black);
             if (old is null || old.LongDate != s.LongDate) set.ClockLabel = LabelImage.Create(s.LongDate, set.Scale);
             if (old is null || old with { Time = s.Time, Date = s.Date, LongDate = s.LongDate } != s)
             {
-                set.StatusIcon = s.StatusTile(set.IconSize);
+                set.StatusIcon = s.StatusTile(set.IconSize, _black);
                 set.StatusLabel = LabelImage.Create(s.Describe(), set.Scale);
             }
         }
@@ -242,7 +244,7 @@ internal sealed class AppTracker : IDisposable
 
         if (ShowSystem && _status is not null)
         {
-            (n, i, l) = Look(set, TaskbarKey, () => "Show Windows taskbar", () => SystemStatus.TaskbarTile(set.IconSize));
+            (n, i, l) = Look(set, TaskbarKey, () => "Show Windows taskbar", () => SystemStatus.TaskbarTile(set.IconSize, _black));
             entries.Add(new DockEntry(TaskbarKey, n, EntryKind.Taskbar, true, [], i, l));
             entries.Add(new DockEntry(StatusKey, "Control Center", EntryKind.Status, true, [], set.StatusIcon!, set.StatusLabel!));
             entries.Add(new DockEntry(ClockKey, "Clock", EntryKind.Clock, true, [], set.ClockIcon!, set.ClockLabel!));

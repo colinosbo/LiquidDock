@@ -6,11 +6,11 @@ namespace LiquidDock;
 
 /// <summary>
 /// Test mode: renders the dock over an image without touching the screen, in several
-/// states, one file each. --shot folder [--bg image] [--scale 1]
+/// states, one file each. --shot folder [--bg image] [--scale 1] [--original] [--accent #RRGGBB]
 /// </summary>
 internal static class TestShots
 {
-    public static int Run(string folder, string? bg, string? scaleArg, string? icon)
+    public static int Run(string folder, string? bg, string? scaleArg, string? icon, bool original, string? accent)
     {
         float scale = float.Parse(scaleArg ?? "1", CultureInfo.InvariantCulture);
         Directory.CreateDirectory(folder);
@@ -18,7 +18,7 @@ internal static class TestShots
         using Bitmap source = bg is not null ? new Bitmap(bg) : Wallpaper.Compose(bounds);
         using var backdrop = source.Clone(new Rectangle(Point.Empty, source.Size), PixelFormat.Format32bppRgb);
 
-        var style = new GlassStyle { IconSize = float.Parse(icon ?? "48", CultureInfo.InvariantCulture) };
+        var style = GlassStyle.From(new Settings { IconSize = float.Parse(icon ?? "48", CultureInfo.InvariantCulture), Neon = !original, Accent = accent ?? Settings.DefaultAccent });
         int h = style.WindowHeight(scale);
         var size = new Size(backdrop.Width, h);
         var at = new Point(0, backdrop.Height - h);
@@ -36,7 +36,11 @@ internal static class TestShots
         tracker.Dispose();
 
         var scene = new DockScene(style, size, scale);
+        // Pretend that a few apps are running, and that the second of them is in use.
+        int apps = 0;
+        entries = [.. entries.Select(e => e.Kind == EntryKind.App && apps++ is 1 or 2 or 4 ? e with { Windows = [apps] } : e)];
         scene.SetEntries(entries);
+        scene.SetActive(3);
         void Step(double seconds) { for (int i = 0; i < seconds * 144; i++) scene.Update(1 / 144f); }
         void Save(string name)
         {

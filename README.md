@@ -31,6 +31,8 @@
   <img src="docs/dock.png" width="760" alt="Liquid Dock over a colourful wallpaper, magnifying the Snipping Tool icon under the pointer" />
 </p>
 
+> **This is a fork** of [beamhackco/LiquidDock](https://github.com/beamhackco/LiquidDock) with a black and neon look: smoked glass, dark tiles, and a glow on the app in use. Pick the colour and strength under **Dock settings > Look**, or switch it off for the original look. The download links on this page lead to the original, without these changes. To get this version, [build it](#build).
+
 ## What it does
 
 Liquid Dock hides the Windows taskbar and draws a dock of real glass in its place: it bends and frosts whatever is behind it, live windows included, and renders on the GPU at your screen's refresh rate. Pinned and running apps sit side by side, icons swell under the pointer, and minimized windows flow into their icon with a genie effect. Maximized windows float with a gap and round corners.

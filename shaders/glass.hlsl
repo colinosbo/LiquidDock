@@ -26,6 +26,10 @@ cbuffer Frame : register(b0)
     float  ShadowSigma;  // px
     float  ShadowDrop;   // px
     float2 PanelX;       // left and right of the panel in px
+    float3 Accent;       // neon colour
+    float  Dark;         // 1 = smoked black glass with neon, 0 = the original look
+    float  Glow;         // neon strength, 0 = off
+    float3 FramePad;
 };
 
 cbuffer Quad : register(b1)
@@ -37,6 +41,8 @@ cbuffer Quad : register(b1)
     float  Alpha;
     float  ParamA;       // icon: press, label: unused
     float  ParamB;       // icon: 1 = dark tile, 2 = no tile
+    float  Lit;          // icon: how brightly it glows, 1 = the app in use
+    float3 QuadPad;
 };
 
 Texture2D    Tex  : register(t0);
@@ -118,6 +124,19 @@ float Noise(float2 p)
     return frac(52.9829189 * frac(dot(p, float2(0.06711056, 0.00583715))));
 }
 
+// Smoked glass: keeps a trace of what is behind, and stays near black over anything.
+float3 Smoke(float3 col)
+{
+    float lum = saturate(Luma(col));
+    return lerp(lum.xxx, col, 0.85) * (0.30 - 0.14 * lum) + 0.028;
+}
+
+// Neon light around a shape: d px from its edge, gone at reach.
+float Halo(float d, float size, float reach)
+{
+    return exp(-max(d, 0) / size) * saturate((reach - d) / (reach * 0.5));
+}
+
 float4 PS_Glass(V2P i) : SV_Target
 {
     float2 px = i.uv;
@@ -148,7 +167,7 @@ float4 PS_Glass(V2P i) : SV_Target
 
         // Tint: near-constant lift, easing off over bright backdrops.
         float lum = Luma(col);
-        col = col * TintMul + TintAdd * (1 - 0.8 * lum * lum * lum * lum);
+        col = Dark > 0.5 ? Smoke(col) : col * TintMul + TintAdd * (1 - 0.8 * lum * lum * lum * lum);
 
         // Rim: crisp and bright on top/bottom edges, dim and soft on the sides.
         float ny2    = n.y * n.y;
@@ -156,11 +175,13 @@ float4 PS_Glass(V2P i) : SV_Target
         float width  = lerp(2.2, 0.8, ny2) * Scale;
         float core   = saturate(1 - abs(d + 0.5 * Scale) / width);
         float glow   = 0.16 * exp(min(d, 0) / (2.0 * Scale));
-        col = saturate(col + weight * (core + glow) + (Noise(px) - 0.5) / 255.0);
+        float3 rim   = lerp(float3(1, 1, 1), Accent, 0.6 * Dark * saturate(Glow));
+        col = saturate(col + rim * weight * (1 + 0.5 * Dark) * (core + glow) + (Noise(px) - 0.5) / 255.0);
     }
 
-    float a = cov + shadow * (1 - cov);
-    return float4(col * cov, a) * Alpha;
+    float  halo = saturate(0.17 * Dark * Glow * Halo(d, 5 * Scale, 20 * Scale));
+    float4 outside = float4(Accent * halo, halo + shadow * (1 - halo));
+    return (float4(col * cov, cov) + outside * (1 - cov)) * Alpha;
 }
 
 float4 PS_Icon(V2P i) : SV_Target
@@ -186,20 +207,33 @@ float4 PS_Icon(V2P i) : SV_Target
     }
     float3 tile = ParamB > 0.5 ? lerp(float3(0.23, 0.23, 0.25), float3(0.13, 0.13, 0.15), uv.y)
                                : lerp(float3(1, 1, 1), float3(0.925, 0.925, 0.935), uv.y);
+    // Near black, and silver behind artwork that is itself black.
+    if (Dark > 0.5) tile = ParamB > 0.5 ? lerp(float3(0.125, 0.125, 0.14), float3(0.065, 0.065, 0.075), uv.y)
+                                        : lerp(float3(0.74, 0.75, 0.78), float3(0.60, 0.61, 0.65), uv.y);
     float3 col  = tile * (1 - art.a) + art.rgb;
 
     // Thin light edge, as if the tile had thickness.
     float rim = saturate(1 - abs(d + 0.6 * Scale) / (0.9 * Scale)) * (0.12 + 0.30 * saturate(-n.y) + 0.12 * saturate(n.y));
     col = lerp(col, 1, rim);
+    float neon = Dark * Lit * Glow;
+    float edge = saturate(1 - abs(d + 0.9 * Scale) / (1.2 * Scale));
+    col = lerp(col, Accent, saturate(edge * neon));
     col *= 1 - 0.36 * ParamA;
 
-    float a = cov + shadow * (1 - cov);
-    return float4(saturate(col) * cov, a) * Alpha;
+    float  halo = saturate(0.62 * neon * Halo(d, size * 0.085, size * 0.32));
+    float4 outside = float4(Accent * halo, halo + shadow * (1 - halo));
+    return (float4(saturate(col) * cov, cov) + outside * (1 - cov)) * Alpha;
 }
 
 float4 PS_Dot(V2P i) : SV_Target
 {
-    float cov = saturate(0.5 - (length(i.uv - Center) - Radius));
+    float away = length(i.uv - Center) - Radius;
+    float cov = saturate(0.5 - away);
+    if (Dark > 0.5)
+    {
+        float halo = saturate(0.6 * Glow * Halo(away, Radius * 1.3, Radius * 4));
+        return float4(lerp(Accent, 1, 0.30) * cov + Accent * halo * (1 - cov), cov + halo * (1 - cov)) * Alpha;
+    }
     // Dark on light glass, light on dark glass: one choice for the whole dock.
     float lum = 0;
     [unroll] for (int k = 0; k < 9; k++) lum += Luma(Backdrop(float2(lerp(PanelX.x, PanelX.y, (k + 0.5) / 9), Center.y - 30 * Scale)));
@@ -212,6 +246,7 @@ float4 PS_Separator(V2P i) : SV_Target
     float2 d   = abs(i.uv - Center) - HalfSize;
     float  cov = saturate(0.5 - d.x) * saturate(0.5 - d.y);
     float3 col = lerp(float3(1, 1, 1), float3(0.05, 0.08, 0.15), smoothstep(0.5, 0.75, Luma(Backdrop(Center))));
+    if (Dark > 0.5) col = lerp(1, Accent, 0.5);
     return float4(col, 1) * cov * 0.24 * Alpha;
 }
 
@@ -226,9 +261,9 @@ float4 PS_Label(V2P i) : SV_Target
     float ss = 5 * Scale;
     float shadow = 0.16 * exp(-0.5 * so * so / (ss * ss)) * saturate((ss * 2.2 - so) / ss);
 
-    float3 col = Backdrop(i.uv) * 0.34 + float3(0.085, 0.09, 0.10);
+    float3 col = Dark > 0.5 ? Smoke(Backdrop(i.uv)) * 0.8 : Backdrop(i.uv) * 0.34 + float3(0.085, 0.09, 0.10);
     float  rim = saturate(1 - abs(d + 0.5 * Scale) / (0.8 * Scale));
-    col += rim * (0.10 + 0.10 * saturate(-n.y));
+    col += rim * (0.10 + 0.10 * saturate(-n.y)) * lerp(float3(1, 1, 1), Accent * 2.2, Dark * saturate(Glow));
 
     float2 texSize;
     Tex.GetDimensions(texSize.x, texSize.y);
@@ -274,6 +309,7 @@ float  Least(float3 c) { return min(c.r, min(c.g, c.b)); }
 // stays readable, and dark ones lifted so the glass still shows.
 float3 GlassColour(float3 col)
 {
+    if (Dark > 0.5) return Smoke(col) + 0.012;
     float lum = Luma(col);
     col  = Vivid(col, 1.35);
     col *= 1 - 0.5 * smoothstep(0.35, 0.95, lum);
@@ -321,7 +357,7 @@ float4 PS_Tile(V2P i) : SV_Target
         // Switched on, white spreads from the place that was pressed.
         float soft = 0.3 * RevealReach;
         float on   = On >= 1 ? 1 : On <= 0 ? 0 : saturate((On * (RevealReach + soft) - length(px - RevealAt)) / max(soft, 1));
-        col = lerp(col, float3(0.95, 0.955, 0.97), on * 0.95);
+        col = lerp(col, lerp(float3(0.95, 0.955, 0.97), Accent, Dark), on * 0.95);
 
         // Lit from above left, and through the glass again at the opposite edge.
         float facing = dot(n, float2(-0.55, -0.835));
@@ -329,6 +365,7 @@ float4 PS_Tile(V2P i) : SV_Target
         float core   = saturate(1 - abs(d + 0.6 * Scale) / (0.95 * Scale));
         float glow   = 0.18 * exp(min(d, 0) / (2.5 * Scale));
         float3 rim   = lerp(1, saturate(Vivid(col, 1.5) * 1.15 + 0.3), 0.6);
+        rim = lerp(rim, Accent, 0.6 * Dark * saturate(Glow));
         col = saturate(col + rim * weight * (core + glow) * (1 - 0.6 * on) + (Noise(px) - 0.5) / 255.0);
     }
     float a = cov + shadow * (1 - cov);
@@ -350,7 +387,7 @@ float4 PS_Fill(V2P i) : SV_Target
     float  a   = cov * InkColor.a;
     if (ParamA > 0.5)
     {
-        float light = smoothstep(0.10, 0.22, Luma(Backdrop(i.uv)));
+        float light = smoothstep(0.10, 0.22, Luma(Backdrop(i.uv))) * (1 - Dark);
         col = 1 - light;
         a   = cov * lerp(0.20, 0.17, light);
     }
@@ -381,9 +418,9 @@ float4 PS_Lens(V2P i) : SV_Target
         float2 q     = at - float2(clamp(at.x, InkColor.y + InkColor.w, InkColor.z - InkColor.w), Center.y);
         float  track = saturate(0.5 - (length(q) - InkColor.w));
         float  full  = saturate(InkColor.x - at.x + 0.5);
-        float  light = smoothstep(0.10, 0.22, Luma(Backdrop(at)));
+        float  light = smoothstep(0.10, 0.22, Luma(Backdrop(at))) * (1 - Dark);
         glass = lerp(glass, 1 - light, track * (1 - full) * lerp(0.20, 0.17, light));
-        glass = lerp(glass, 1, track * full * 0.97);
+        glass = lerp(glass, lerp(float3(1, 1, 1), Accent, Dark), track * full * 0.97);
 
         float facing = dot(n, float2(-0.55, -0.835));
         float core   = saturate(1 - abs(d + 0.6 * Scale) / (0.95 * Scale));

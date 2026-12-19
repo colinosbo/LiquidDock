@@ -25,6 +25,11 @@ internal sealed class Settings
     public float IconSize { get; set; } = 48;
     public float Magnify { get; set; } = 1.55f;
     public float Frost { get; set; } = 3;
+    public const string DefaultAccent = "#00FFB3";
+    /// <summary>Smoked black glass with neon, instead of the original clear look.</summary>
+    public bool Neon { get; set; } = true;
+    public string Accent { get; set; } = DefaultAccent;
+    public float Glow { get; set; } = 1;
     /// <summary>The four controls along the bottom of the control center.</summary>
     public List<string>? Controls { get; set; }
     /// <summary>How the Windows taskbar was set before the dock changed it; null while unchanged.</summary>

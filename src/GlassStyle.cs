@@ -1,3 +1,6 @@
+using System.Globalization;
+using System.Numerics;
+
 namespace LiquidDock;
 
 /// <summary>
@@ -36,6 +39,22 @@ internal sealed record GlassStyle
     public float ShadowSigma { get; init; } = 9;
     public float ShadowDrop { get; init; } = 3;
 
+    // Black and neon.
+    public bool Dark { get; init; }
+    public Vector3 Accent { get; init; } = Colour(Settings.DefaultAccent);
+    /// <summary>Neon strength, 0 = off.</summary>
+    public float Glow { get; init; }
+    /// <summary>Text and symbols on top of the accent colour.</summary>
+    public Vector3 OnAccent => Vector3.Dot(Accent, new Vector3(0.2126f, 0.7152f, 0.0722f)) > 0.36f ? new(0.04f, 0.04f, 0.05f) : Vector3.One;
+
+    /// <summary>"#RRGGBB" as numbers from 0 to 1. Anything else gives the default.</summary>
+    public static Vector3 Colour(string? hex)
+    {
+        if (hex is not { Length: 7 } || hex[0] != '#' || !int.TryParse(hex.AsSpan(1), NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out int rgb))
+            rgb = 0x00FFB3;
+        return new Vector3(rgb >> 16 & 255, rgb >> 8 & 255, rgb & 255) / 255;
+    }
+
     // Motion.
     public float MagnifyScale { get; init; } = 1.55f;
     /// <summary>How far from the pointer icons still grow.</summary>
@@ -60,5 +79,8 @@ internal sealed record GlassStyle
         IconSize = Math.Clamp(s.IconSize, MinIcon, MaxIcon),
         MagnifyScale = Math.Clamp(s.Magnify, 1, 2),
         BlurSigma = Math.Clamp(s.Frost, 0, 12),
+        Dark = s.Neon,
+        Accent = Colour(s.Accent),
+        Glow = Math.Clamp(s.Glow, 0, 1.5f),
     };
 }

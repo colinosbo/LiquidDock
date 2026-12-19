@@ -23,6 +23,8 @@ internal sealed class DockRenderer : IDisposable
         public float Dome, Dispersion, TintMul, TintAdd;
         public float RimTop, RimBottom, RimSide, ShadowAlpha;
         public float ShadowSigma, ShadowDrop; public Vector2 PanelX;
+        public Vector3 Accent; public float Dark;
+        public float Glow; public Vector3 Unused;
     }
 
     [StructLayout(LayoutKind.Sequential)]
@@ -31,6 +33,7 @@ internal sealed class DockRenderer : IDisposable
         public Vector4 Rect;
         public Vector2 Center, HalfSize;
         public float Radius, Alpha, ParamA, ParamB;
+        public float Lit; public Vector3 Unused;
     }
 
     [StructLayout(LayoutKind.Sequential)]
@@ -82,7 +85,7 @@ internal sealed class DockRenderer : IDisposable
 
     public ID3D11Device Device { get; }
     public ID3D11DeviceContext Context => _ctx;
-    public GlassStyle Style { set { _style = value; _blurValid = false; } }
+    public GlassStyle Style { get => _style; set { _style = value; _blurValid = false; } }
     /// <summary>Windows flowing in or out; the glass refracts them too.</summary>
     public IReadOnlyList<Genie> Genies { get; set; } = [];
     public string AdapterName { get; }
@@ -372,6 +375,9 @@ internal sealed class DockRenderer : IDisposable
             ShadowSigma = _style.ShadowSigma * s,
             ShadowDrop = _style.ShadowDrop * s,
             PanelX = new Vector2(scene.Panel.Left, scene.Panel.Right),
+            Accent = _style.Accent,
+            Dark = _style.Dark ? 1 : 0,
+            Glow = _style.Glow,
         };
 
         _ctx.PSSetSampler(0, _sampler);
@@ -668,7 +674,7 @@ internal sealed class DockRenderer : IDisposable
             float dot = i.Dot.Value * (1 - i.Lift.Value);
             if (dot < 0.01f) continue;
             float r = _style.DotRadius * s * _k * MathF.Max(0, dot);
-            Shape(i.DrawX - r, scene.DotY - r, i.DrawX + r, scene.DotY + r, 1, r, Math.Clamp(dot, 0, 1) * i.DrawAlpha);
+            Shape(i.DrawX - r, scene.DotY - r, i.DrawX + r, scene.DotY + r, _style.Dark ? 4 * r + 1 : 1, r, Math.Clamp(dot, 0, 1) * i.DrawAlpha);
         }
 
         _ctx.PSSetShader(_psIcon);
@@ -693,11 +699,15 @@ internal sealed class DockRenderer : IDisposable
         var icon = i.Entry.Icon;
         _ctx.PSSetShaderResource(0, Image(icon, icon.Size, icon.Size, icon.Mips));
         float h = i.DrawSize / 2;
-        Shape(i.DrawX - h, i.DrawBottom - i.DrawSize, i.DrawX + h, i.DrawBottom, i.DrawSize * 0.18f,
-            _style.IconRadius / GlassStyle.BaseIcon * i.DrawSize, i.DrawAlpha, i.Press.Value, icon.Bare ? 2 : icon.DarkTile ? 1 : 0);
+        // Every tile is dark in the neon look, except behind black artwork.
+        bool dark = _style.Dark ? !icon.BlackArt : icon.DarkTile;
+        // Running apps glow faintly, the one in use brightly.
+        float lit = _style.Dark ? Math.Clamp(0.22f * i.Dot.Value + 0.78f * i.Glow.Value, 0, 1) : 0;
+        Shape(i.DrawX - h, i.DrawBottom - i.DrawSize, i.DrawX + h, i.DrawBottom, i.DrawSize * (_style.Dark ? 0.34f : 0.18f),
+            _style.IconRadius / GlassStyle.BaseIcon * i.DrawSize, i.DrawAlpha, i.Press.Value, icon.Bare ? 2 : dark ? 1 : 0, lit);
     }
 
-    private void Shape(float l, float t, float r, float b, float reach, float radius, float alpha, float a = 0, float bParam = 0)
+    private void Shape(float l, float t, float r, float b, float reach, float radius, float alpha, float a = 0, float bParam = 0, float lit = 0)
     {
         // Whole-pixel quad, so its edges never clip the shape's soft edge.
         float ql = MathF.Floor(l - reach), qt = MathF.Floor(t - reach), qr = MathF.Ceiling(r + reach), qb = MathF.Ceiling(b + reach);
@@ -710,6 +720,7 @@ internal sealed class DockRenderer : IDisposable
             Alpha = alpha,
             ParamA = a,
             ParamB = bParam,
+            Lit = lit,
         };
         _ctx.UpdateSubresource(q, _quadBuffer);
         _ctx.Draw(4, 0);

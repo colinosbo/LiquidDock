@@ -39,7 +39,7 @@ internal sealed class ControlCenterView(DockRenderer renderer, ControlCenterScen
         };
         float alpha = t.Id == ControlId.Bluetooth && Scene.State.Bluetooth == Power.Missing ? 0.35f : 1;
         // On a lit tile the symbol takes the accent colour, or ink for dark mode.
-        var lit = t.Id == ControlId.Bluetooth ? Accent with { W = 0 } : Slate with { W = 0 };
+        var lit = t.Id == ControlId.Bluetooth ? LitAccent with { W = 0 } : LitInk with { W = 0 };
         var ink = Vector4.Lerp(White, lit, on);
         ink.W *= Calmer(t.Targets[0]);
         float k = Lively(t.Targets[0]);
@@ -52,7 +52,7 @@ internal sealed class ControlCenterView(DockRenderer renderer, ControlCenterScen
         var s = Scene.State;
         var circle = Scene.Of(ControlId.Wifi);
         Disc(p, circle, Accent, s.Wifi == Power.Missing ? 0.5f : 1);
-        Cross(p, GlyphId.WifiOff, GlyphId.Wifi, circle.On.Value, 32, 32, White, s.Wifi == Power.Missing ? 0.4f : 1, Lively(circle));
+        Cross(p, GlyphId.WifiOff, GlyphId.Wifi, circle.On.Value, 32, 32, Vector4.Lerp(White, OnAccent, circle.On.Value), s.Wifi == Power.Missing ? 0.4f : 1, Lively(circle));
         string detail = s.Wifi switch { Power.On => s.Network ?? "Not connected", Power.Off => "Off", _ => "Not available" };
         Text(p, "Wi-Fi", 57, 24.5f, 13, true, false, 78);
         Text(p, detail, 57, 40.5f, 12, false, true, 78);
@@ -62,7 +62,7 @@ internal sealed class ControlCenterView(DockRenderer renderer, ControlCenterScen
     {
         var circle = Scene.Of(ControlId.Focus);
         Disc(p, circle, Indigo, 1);
-        Glyph(p, GlyphId.Moon, 32, 32, White, 1, Lively(circle));
+        Glyph(p, GlyphId.Moon, 32, 32, Vector4.Lerp(White, OnAccent, circle.On.Value), 1, Lively(circle));
         bool on = Scene.State.Focus == Power.On;
         Text(p, "Focus", 57, on ? 24.5f : 32, 13, true, false, 78);
         if (on) Text(p, "On", 57, 40.5f, 12, false, true, 78);
@@ -151,7 +151,7 @@ internal sealed class ControlCenterView(DockRenderer renderer, ControlCenterScen
         var half = new Vector2(p.Length(ControlSlider.KnobWidth / 2) * (1 + 0.16f * squash), p.Length(ControlSlider.KnobHeight / 2) * (1 - 0.12f * squash)) * grow;
         // Ends just under the knob, which can be see-through.
         float end = knob.X - half.X + 1.5f * h;
-        if (end > a.X + 2 * h) Box(_psFill, new Vector2((a.X + end) / 2, a.Y), new Vector2((end - a.X) / 2, h), 1, h, p.Alpha * alpha, new Ink { Color = White with { W = 0.97f }, Power = 2 });
+        if (end > a.X + 2 * h) Box(_psFill, new Vector2((a.X + end) / 2, a.Y), new Vector2((end - a.X) / 2, h), 1, h, p.Alpha * alpha, new Ink { Color = Mark with { W = 0.97f }, Power = 2 });
         Box(_psLens, knob, half, 14 * _s, half.Y, p.Alpha * alpha, new Ink { Color = new Vector4(knob.X, a.X, b.X, h), Power = 2.2f, On = Math.Clamp(hold, 0, 1) }, paramB: 0.14f + 0.04f * s.Target.Hover.Value + 0.10f * hold);
     }
 }

@@ -20,7 +20,20 @@ internal abstract class GlassView : IDisposable
     private const float BlurSigma = 9, Bevel = 15, Thickness = 16, Dome = 3, ShadowReach = 34;
     private const int Buffers = 2;
 
-    protected static readonly Vector4 White = new(1, 1, 1, 1), Accent = new(0.04f, 0.48f, 1, 1), Indigo = new(0.37f, 0.36f, 0.90f, 1), Slate = new(0.12f, 0.12f, 0.14f, 0.35f);
+    protected static readonly Vector4 White = new(1, 1, 1, 1);
+    private static readonly Vector4 Blue = new(0.04f, 0.48f, 1, 1), Purple = new(0.37f, 0.36f, 0.90f, 1), Grey = new(0.12f, 0.12f, 0.14f, 0.35f);
+
+    // Colours of things that are switched on. In the neon look all take the accent.
+    protected bool Neon => _r.Style.Dark;
+    protected Vector4 Accent => Neon ? new(_r.Style.Accent, 1) : Blue;
+    protected Vector4 Indigo => Neon ? Accent : Purple;
+    /// <summary>Symbols on an accent-coloured disc.</summary>
+    protected Vector4 OnAccent => Neon ? new(_r.Style.OnAccent, 1) : White;
+    /// <summary>Symbols on a lit tile, which is white or, in the neon look, the accent.</summary>
+    protected Vector4 LitAccent => Neon ? OnAccent : Blue;
+    protected Vector4 LitInk => Neon ? OnAccent : Grey;
+    /// <summary>Solid marks, such as a slider's filled part.</summary>
+    protected Vector4 Mark => Neon ? Accent : White;
 
     private readonly DockRenderer _r;
     private readonly DockRenderer.Kit _kit;
@@ -213,6 +226,9 @@ internal abstract class GlassView : IDisposable
             ShadowAlpha = 0.075f,
             ShadowSigma = 7 * _s,
             ShadowDrop = 2.5f * _s,
+            Accent = _r.Style.Accent,
+            Dark = Neon ? 1 : 0,
+            Glow = _r.Style.Glow,
         };
 
         _ctx.PSSetSampler(0, _kit.Sampler);

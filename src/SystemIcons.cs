@@ -119,10 +119,10 @@ internal static class SystemIcons
     // ---- Control center: two switches ----
 
     /// <param name="alert">Something needs a look, such as a low battery.</param>
-    public static IconImage Switches(int size, bool alert) => IconImage.Build(size, false, g =>
+    public static IconImage Switches(int size, bool alert, bool black = false) => IconImage.Build(size, false, g =>
     {
         // Over the whole tile, whose shape the dock cuts out.
-        using (var back = new LinearGradientBrush(new RectangleF(-4, -4, 264, 264), Color.FromArgb(154, 155, 162), Color.FromArgb(92, 93, 99), 90f)) g.FillRectangle(back, -4, -4, 264, 264);
+        using (var back = new LinearGradientBrush(new RectangleF(-4, -4, 264, 264), black ? Color.FromArgb(50, 51, 57) : Color.FromArgb(154, 155, 162), black ? Color.FromArgb(22, 22, 26) : Color.FromArgb(92, 93, 99), 90f)) g.FillRectangle(back, -4, -4, 264, 264);
         // One switched on, so solid with its knob cut out; one off, so an outline with a solid knob.
         using var white = new SolidBrush(Color.White);
         using (var on = new GraphicsPath(FillMode.Alternate))
@@ -143,11 +143,12 @@ internal static class SystemIcons
 
     // ---- Date: weekday, day and, because there is no menu bar, the time ----
 
-    public static IconImage Date(int size, string weekday, string day, string time) => IconImage.Build(size, false, g =>
+    public static IconImage Date(int size, string weekday, string day, string time, bool black = false) => IconImage.Build(size, false, g =>
     {
+        var ink = black ? Color.FromArgb(240, 241, 245) : Ink;
         Text(g, weekday, "Segoe UI Semibold", 50, Red, new RectangleF(0, 8, 256, 56));
-        Text(g, day, "Segoe UI", 102, Ink, new RectangleF(0, 46, 256, 112));
-        Text(g, time, "Segoe UI Semibold", time.Length > 4 ? 74 : 78, Ink, new RectangleF(0, 158, 256, 80));
+        Text(g, day, "Segoe UI", 102, ink, new RectangleF(0, 46, 256, 112));
+        Text(g, time, "Segoe UI Semibold", time.Length > 4 ? 74 : 78, ink, new RectangleF(0, 158, 256, 80));
     }, redrawSmall: true);
 
     public static void Text(Graphics g, string text, string family, float size, Color color, RectangleF r, FontStyle style = FontStyle.Regular)

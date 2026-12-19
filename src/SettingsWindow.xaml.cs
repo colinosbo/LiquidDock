@@ -12,6 +12,7 @@ using CheckBox = System.Windows.Controls.CheckBox;
 using Color = System.Windows.Media.Color;
 using HorizontalAlignment = System.Windows.HorizontalAlignment;
 using Orientation = System.Windows.Controls.Orientation;
+using RadioButton = System.Windows.Controls.RadioButton;
 
 namespace LiquidDock;
 
@@ -60,10 +61,15 @@ public partial class SettingsWindow : Window
     {
         _app = app;
         ApplyTheme();
+        SourceInitialized += (_, _) => ColourCaption();
         InitializeComponent();
         MaxHeight = SystemParameters.WorkArea.Height;
 
         var s = app.Settings;
+        Group("Look",
+            Toggle("Black and neon", "Smoked glass, dark tiles, and a glow on the app in use", () => s.Neon, v => app.Change(x => { x.Neon = v; Recolour(); })),
+            Swatches("Neon color", () => s.Accent, v => app.Change(x => { x.Accent = v; Recolour(); })),
+            Slide("Glow", 0, 1.5f, 0.1f, () => s.Glow, v => app.Change(x => x.Glow = v), v => v < 0.05f ? "Off" : $"{v * 100:0}%"));
         Group("Size",
             Slide("Icon size", GlassStyle.MinIcon, GlassStyle.MaxIcon, 2, () => s.IconSize, v => app.Change(x => x.IconSize = v), v => $"{v:0} px"),
             Slide("Magnification", 1, 2, 0.05f, () => s.Magnify, v => app.Change(x => x.Magnify = v), v => v <= 1.01f ? "Off" : $"{v:0.00}×"));
@@ -104,6 +110,7 @@ public partial class SettingsWindow : Window
             (x.IconSize, x.Magnify, x.Frost, x.Gap) = (d.IconSize, d.Magnify, d.Frost, d.Gap);
             (x.Genie, x.RoundCorners, x.AutoHide, x.Live, x.Plate) = (d.Genie, d.RoundCorners, d.AutoHide, d.Live, d.Plate);
             (x.AllScreens, x.ReplaceTaskbar) = (d.AllScreens, d.ReplaceTaskbar);
+            (x.Neon, x.Accent, x.Glow) = (d.Neon, d.Accent, d.Glow);
         });
         Dispatcher.BeginInvoke(Refresh, DispatcherPriority.Background);
         var later = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
@@ -116,6 +123,7 @@ public partial class SettingsWindow : Window
         _loading = true;
         foreach (var r in _refresh) r();
         _loading = false;
+        Recolour();
     }
 
     // ---- Building blocks ----
@@ -203,6 +211,32 @@ public partial class SettingsWindow : Window
         return row;
     }
 
+    private static readonly (string Name, string Hex)[] Neons =
+    [
+        ("Mint", Settings.DefaultAccent), ("Cyan", "#22D3FF"), ("Blue", "#3B82FF"), ("Violet", "#A259FF"),
+        ("Pink", "#FF2E9A"), ("Red", "#FF3B4E"), ("Orange", "#FF8A1F"), ("Lime", "#B6FF2E"),
+    ];
+
+    private Grid Swatches(string title, Func<string> get, Action<string> set)
+    {
+        var panel = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
+        foreach (var (name, hex) in Neons)
+        {
+            var dot = new RadioButton { Style = (Style)FindResource("Swatch"), GroupName = "Neon", ToolTip = name, Background = Frozen(Wpf(hex)) };
+            AutomationProperties.SetName(dot, name);
+            dot.Checked += (_, _) => { if (!_loading) set(hex); };
+            _refresh.Add(() => dot.IsChecked = hex.Equals(get(), StringComparison.OrdinalIgnoreCase));
+            panel.Children.Add(dot);
+        }
+        return Row(title, null, panel, GridLength.Auto);
+    }
+
+    private static Color Wpf(string hex)
+    {
+        var c = GlassStyle.Colour(hex) * 255;
+        return Color.FromRgb((byte)MathF.Round(c.X), (byte)MathF.Round(c.Y), (byte)MathF.Round(c.Z));
+    }
+
     private Button Action(string text, Action act)
     {
         var b = new Button { Content = text, Style = (Style)FindResource("Plain") };
@@ -212,10 +246,16 @@ public partial class SettingsWindow : Window
 
     // ---- Light and dark ----
 
+    /// <summary>Shows the chosen look in this window too. Call from any thread.</summary>
+    private void Recolour() => Dispatcher.BeginInvoke(() => { ApplyTheme(); ColourCaption(); }, DispatcherPriority.Background);
+
+    private bool _dark;
+
     private void ApplyTheme()
     {
+        var look = _app.Settings;
         using var key = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize");
-        bool dark = key?.GetValue("AppsUseLightTheme") is 0;
+        bool dark = _dark = look.Neon || key?.GetValue("AppsUseLightTheme") is 0;
         void Set(string name, byte r, byte g, byte b, byte a = 255) => Resources[name] = Frozen(Color.FromArgb(a, r, g, b));
         if (dark)
         {
@@ -227,14 +267,20 @@ public partial class SettingsWindow : Window
             Set("Page", 243, 243, 246); Set("Card", 255, 255, 255); Set("Hover", 246, 246, 249); Set("Line", 0, 0, 0, 22);
             Set("Ink", 28, 28, 32); Set("Quiet", 98, 98, 106); Set("Track", 209, 209, 216); Set("Accent", 36, 98, 235);
         }
-        SourceInitialized += (_, _) =>
-        {
-            nint hwnd = new WindowInteropHelper(this).Handle;
-            int on = dark ? 1 : 0, caption = dark ? 0x1B1818 : 0xF6F3F3, text = dark ? 0xF7F5F5 : 0x201C1C; // 0xBBGGRR
-            DwmSetWindowAttribute(hwnd, 20 /* USE_IMMERSIVE_DARK_MODE */, ref on, 4);
-            DwmSetWindowAttribute(hwnd, 35 /* CAPTION_COLOR */, ref caption, 4); // one piece with the window
-            DwmSetWindowAttribute(hwnd, 36 /* TEXT_COLOR */, ref text, 4);
-        };
+        if (!look.Neon) return;
+        Set("Page", 10, 10, 12); Set("Card", 20, 20, 23); Set("Hover", 34, 34, 38); Set("Track", 62, 62, 68);
+        Resources["Accent"] = Frozen(Wpf(look.Accent));
+    }
+
+    /// <summary>Makes the title bar one piece with the window.</summary>
+    private void ColourCaption()
+    {
+        nint hwnd = new WindowInteropHelper(this).Handle;
+        if (hwnd == 0) return;
+        int on = _dark ? 1 : 0, caption = _app.Settings.Neon ? 0x0C0A0A : _dark ? 0x1B1818 : 0xF6F3F3, text = _dark ? 0xF7F5F5 : 0x201C1C; // 0xBBGGRR
+        DwmSetWindowAttribute(hwnd, 20 /* USE_IMMERSIVE_DARK_MODE */, ref on, 4);
+        DwmSetWindowAttribute(hwnd, 35 /* CAPTION_COLOR */, ref caption, 4);
+        DwmSetWindowAttribute(hwnd, 36 /* TEXT_COLOR */, ref text, 4);
     }
 
     private static Brush Frozen(Color c)

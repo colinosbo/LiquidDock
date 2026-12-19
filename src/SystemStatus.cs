@@ -99,15 +99,15 @@ internal sealed record SystemStatus(string Time, string Date, string LongDate, N
 
     private static readonly Color Ink = Color.FromArgb(28, 28, 32), Accent = Color.FromArgb(36, 98, 235);
 
-    public IconImage ClockTile(int size) => SystemIcons.Date(size, Date.Split(' ')[0], Date.Split(' ')[^1], Time);
+    public IconImage ClockTile(int size, bool black) => SystemIcons.Date(size, Date.Split(' ')[0], Date.Split(' ')[^1], Time, black);
 
     /// <summary>A dot on it when the battery is nearly empty.</summary>
-    public IconImage StatusTile(int size) => SystemIcons.Switches(size, Battery is <= 20 && !Charging);
+    public IconImage StatusTile(int size, bool black) => SystemIcons.Switches(size, Battery is <= 20 && !Charging, black);
 
     /// <summary>A screen with a bar along its bottom: the Windows taskbar.</summary>
-    public static IconImage TaskbarTile(int size) => IconImage.Build(size, false, g =>
+    public static IconImage TaskbarTile(int size, bool black) => IconImage.Build(size, false, g =>
     {
-        Glyph(g, '', new RectangleF(68, 48, 120, 120), Ink);
+        Glyph(g, '', new RectangleF(68, 48, 120, 120), black ? Color.FromArgb(240, 241, 245) : Ink);
         using var bar = new SolidBrush(Accent);
         using var path = IconImage.Rounded(new RectangleF(60, 176, 136, 28), 14);
         g.FillPath(bar, path);

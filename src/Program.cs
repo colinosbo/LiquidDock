@@ -14,7 +14,7 @@ internal static class Program
             bool? live = args.Contains("--live") ? true : args.Contains("--wallpaper") ? false : null;
             if (Arg("--watchdog") is { } pid) return Watchdog.Run(int.Parse(pid));
             if (args.Contains("--restore")) return Restore();
-            if (args.Contains("--shot")) return TestShots.Run(Arg("--shot")!, Arg("--bg"), Arg("--scale"), Arg("--icon"));
+            if (args.Contains("--shot")) return TestShots.Run(Arg("--shot")!, Arg("--bg"), Arg("--scale"), Arg("--icon"), args.Contains("--original"), Arg("--accent"));
 
             using var single = new Mutex(true, Watchdog.DockMutex, out bool first);
             if (!first)

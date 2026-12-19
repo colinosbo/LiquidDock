@@ -77,7 +77,7 @@ internal sealed class CalendarView(DockRenderer renderer, CalendarScene scene, n
                 bool today = Scene.IsToday(i);
                 float chosen = target.On.Value, hover = target.Hover.Value, press = target.Press.Value;
                 float r = p.Length(CalendarScene.DayRadius) * (Scene.Calm ? 1 : 1 + 0.05f * hover + 0.05f * press + 0.12f * target.Bounce.Value);
-                if (today) Fill(p.At(at.X, at.Y), r * 0.94f, p.Alpha * (within ? 1 : 0.5f), White with { W = 0.96f }, 2);
+                if (today) Fill(p.At(at.X, at.Y), r * 0.94f, p.Alpha * (within ? 1 : 0.5f), Mark with { W = 0.96f }, 2);
                 float glass = 0.13f * hover + 0.14f * press + 0.26f * chosen;
                 if (glass > 0.002f && !today) Fill(p.At(at.X, at.Y), r * (Scene.Calm ? 1 : 0.8f + 0.2f * MathF.Max(chosen, hover)), p.Alpha, White with { W = MathF.Min(0.45f, glass) }, 2);
                 if (today && chosen > 0.01f) Ring(p.At(at.X, at.Y), r * (0.94f + 0.06f * chosen) + 1.5f * _s * chosen, p.Alpha * chosen * 0.75f);
@@ -86,7 +86,7 @@ internal sealed class CalendarView(DockRenderer renderer, CalendarScene scene, n
             bool lit = current && Scene.IsToday(i);
             if (lit) alpha = 1;
             float k = current && !Scene.Calm ? 1 + 0.5f * target.Bounce.Value : 1;
-            Text(p with { Alpha = p.Alpha * alpha, K = p.K * k }, month.Number(i).ToString(Scene.Culture), at.X, at.Y, 13, lit || current && Scene.IsSelected(i), false, 34, centred: true, ink: lit ? Accent with { W = 0 } : null);
+            Text(p with { Alpha = p.Alpha * alpha, K = p.K * k }, month.Number(i).ToString(Scene.Culture), at.X, at.Y, 13, lit || current && Scene.IsSelected(i), false, 34, centred: true, ink: lit ? LitAccent with { W = 0 } : null);
         }
     }
 

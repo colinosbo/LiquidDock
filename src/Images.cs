@@ -19,6 +19,8 @@ internal sealed class IconImage
     public required byte[][] Mips { get; init; }
     public required int Size { get; init; }
     public required bool DarkTile { get; init; }
+    /// <summary>Black artwork, which a dark tile would hide.</summary>
+    public bool BlackArt { get; init; }
     /// <summary>Stands by itself, without a tile behind it.</summary>
     public bool Bare { get; init; }
 
@@ -27,7 +29,8 @@ internal sealed class IconImage
     {
         var bounds = ContentBounds(source);
         bool full = IsFullBleed(source, bounds);
-        bool dark = !full && IsNearWhite(source, bounds);
+        var (light, colour) = full ? (0.5, 1) : Tone(source, bounds);
+        bool dark = light > 0.84 && colour < 0.18, black = light < 0.22 && colour < 0.18;
 
         float box = full ? 260 : 256 * 0.74f;
         float k = box / Math.Max(bounds.Width, bounds.Height);
@@ -38,12 +41,12 @@ internal sealed class IconImage
             attrs.SetWrapMode(WrapMode.TileFlipXY);
             g.DrawImage(source, [dest.Location, new PointF(dest.Right, dest.Top), new PointF(dest.Left, dest.Bottom)],
                 bounds, GraphicsUnit.Pixel, attrs);
-        });
+        }, blackArt: black);
     }
 
     /// <summary>Draws the artwork by code, on a 256 x 256 canvas.</summary>
     /// <param name="redrawSmall">Draw each size afresh, so text stays sharp when small.</param>
-    public static IconImage Build(int size, bool darkTile, Action<Graphics> draw, bool redrawSmall = false, bool bare = false)
+    public static IconImage Build(int size, bool darkTile, Action<Graphics> draw, bool redrawSmall = false, bool bare = false, bool blackArt = false)
     {
         using var canvas = Draw(size, draw);
         var mips = new List<byte[]> { Bytes(canvas) };
@@ -52,7 +55,7 @@ internal sealed class IconImage
             using var small = redrawSmall ? Draw(s, draw) : Shrink(canvas, s);
             mips.Add(Bytes(small));
         }
-        return new IconImage { Mips = [.. mips], Size = size, DarkTile = darkTile, Bare = bare };
+        return new IconImage { Mips = [.. mips], Size = size, DarkTile = darkTile, Bare = bare, BlackArt = blackArt };
     }
 
     private static Bitmap Draw(int size, Action<Graphics> draw)
@@ -143,7 +146,8 @@ internal sealed class IconImage
         return solid >= samples * 0.93;
     }
 
-    private static bool IsNearWhite(Bitmap b, Rectangle r)
+    /// <summary>Average brightness and colourfulness of the artwork, 0 to 1.</summary>
+    private static (double Light, double Colour) Tone(Bitmap b, Rectangle r)
     {
         double sum = 0, sat = 0, weight = 0;
         for (int y = r.Top; y < r.Bottom; y += 3)
@@ -154,7 +158,7 @@ internal sealed class IconImage
                 sat += c.A * (Math.Max(c.R, Math.Max(c.G, c.B)) - Math.Min(c.R, Math.Min(c.G, c.B))) / 255.0;
                 weight += c.A;
             }
-        return weight > 0 && sum / weight > 0.84 && sat / weight < 0.18;
+        return weight > 0 ? (sum / weight, sat / weight) : (0.5, 1);
     }
 }
 

@@ -12,7 +12,7 @@ internal sealed record DockEntry(string Key, string Name, EntryKind Kind, bool P
 internal sealed class DockItem(DockEntry entry)
 {
     public DockEntry Entry = entry;
-    public Spring X, Presence, Dot, Press, Lift, DragY;
+    public Spring X, Presence, Dot, Glow, Press, Lift, DragY;
     public bool Removing, Dragging, Thrown;
     public float BounceTime = -1;
     public int BounceHopsLeft;
@@ -128,6 +128,17 @@ internal sealed class DockScene
         if (_laidOut) Layout();
     }
 
+    private nint _active;
+
+    /// <summary>The window in use, whose app glows.</summary>
+    public void SetActive(nint hwnd)
+    {
+        _active = hwnd;
+        foreach (var i in _items) i.Glow.Target = IsActive(i) ? 1 : 0;
+    }
+
+    private bool IsActive(DockItem i) => _active != 0 && !i.Removing && i.Entry.Windows.Contains(_active);
+
     // ---- Content ----
 
     public void SetEntries(IReadOnlyList<DockEntry> entries)
@@ -165,6 +176,7 @@ internal sealed class DockScene
 
         _items.Clear();
         _items.AddRange(ordered);
+        SetActive(_active); // it may have a new window
         Layout();
     }
 
@@ -418,6 +430,7 @@ internal sealed class DockScene
             }
             moving |= i.Presence.Step(dt, 0.36f, i.Removing ? 1 : 0.85f, 0.001f);
             moving |= i.Dot.Step(dt, 0.32f, i.Dot.Target > 0 ? 0.75f : 1, 0.002f);
+            moving |= i.Glow.Step(dt, 0.34f, 1, 0.002f);
             moving |= i.Press.Step(dt, i.Press.Target > 0 ? 0.1f : 0.24f, 1, 0.002f);
             moving |= i.Lift.Step(dt, 0.28f, 0.85f, 0.001f);
             moving |= i.DragY.Step(dt, 0.36f, 0.82f, 0.02f);
