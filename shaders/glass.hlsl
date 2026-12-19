@@ -207,9 +207,9 @@ float4 PS_Icon(V2P i) : SV_Target
     }
     float3 tile = ParamB > 0.5 ? lerp(float3(0.23, 0.23, 0.25), float3(0.13, 0.13, 0.15), uv.y)
                                : lerp(float3(1, 1, 1), float3(0.925, 0.925, 0.935), uv.y);
-    // Near black, and silver behind artwork that is itself black.
+    // Near black, and grey behind artwork that is itself black.
     if (Dark > 0.5) tile = ParamB > 0.5 ? lerp(float3(0.125, 0.125, 0.14), float3(0.065, 0.065, 0.075), uv.y)
-                                        : lerp(float3(0.74, 0.75, 0.78), float3(0.60, 0.61, 0.65), uv.y);
+                                        : lerp(float3(0.40, 0.41, 0.44), float3(0.29, 0.30, 0.33), uv.y);
     float3 col  = tile * (1 - art.a) + art.rgb;
 
     // Thin light edge, as if the tile had thickness.

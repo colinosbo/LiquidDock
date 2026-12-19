@@ -108,7 +108,7 @@ internal sealed record SystemStatus(string Time, string Date, string LongDate, N
     public static IconImage TaskbarTile(int size, bool black) => IconImage.Build(size, false, g =>
     {
         Glyph(g, '', new RectangleF(68, 48, 120, 120), black ? Color.FromArgb(240, 241, 245) : Ink);
-        using var bar = new SolidBrush(Accent);
+        using var bar = new SolidBrush(black ? Color.FromArgb(150, 152, 162) : Accent);
         using var path = IconImage.Rounded(new RectangleF(60, 176, 136, 28), 14);
         g.FillPath(bar, path);
     }, redrawSmall: true);
