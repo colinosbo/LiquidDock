@@ -286,8 +286,11 @@ internal sealed class AppTracker : IDisposable
         {
             if (p.Target is null || w.Exe is null) continue;
             if (p.Target.Equals(w.Exe, StringComparison.OrdinalIgnoreCase) && (w.AppId is null || p.AppId is null)) return p.Key;
-            // Some installers pin a launcher that starts the app from a versioned subfolder.
-            if (System.IO.Path.GetFileName(p.Target).Equals("Update.exe", StringComparison.OrdinalIgnoreCase) &&
+            // Some installers pin a launcher that starts the app from a versioned subfolder. It is called
+            // Update.exe, or the same as the app: Discord\Discord.exe starts Discord\app-1.0.9275\Discord.exe.
+            string launcher = System.IO.Path.GetFileName(p.Target);
+            if ((launcher.Equals("Update.exe", StringComparison.OrdinalIgnoreCase) || launcher.Equals(System.IO.Path.GetFileName(w.Exe), StringComparison.OrdinalIgnoreCase)) &&
+                !p.Target.Equals(w.Exe, StringComparison.OrdinalIgnoreCase) &&
                 w.Exe.StartsWith(System.IO.Path.GetDirectoryName(p.Target) + "\\", StringComparison.OrdinalIgnoreCase)) return p.Key;
         }
         return (w.AppId ?? w.Exe)?.ToLowerInvariant();

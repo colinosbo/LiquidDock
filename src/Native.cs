@@ -76,6 +76,7 @@ internal static class Native
     [DllImport("user32")] public static extern bool GetCursorPos(out POINT pt);
     [DllImport("user32")] public static extern nint LoadCursorW(nint inst, nint id);
     [DllImport("user32")] public static extern bool SetForegroundWindow(nint hwnd);
+    [DllImport("user32")] public static extern bool AllowSetForegroundWindow(int pid);
     [DllImport("user32")] public static extern nint CreatePopupMenu();
     [DllImport("user32", CharSet = CharSet.Unicode)] public static extern bool AppendMenuW(nint menu, uint flags, nint id, string? text);
     [DllImport("user32")] public static extern int TrackPopupMenu(nint menu, uint flags, int x, int y, int reserved, nint hwnd, nint rect);

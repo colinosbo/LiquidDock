@@ -59,7 +59,7 @@ internal sealed record GlassStyle
     public float MagnifyScale { get; init; } = 1.55f;
     /// <summary>How far from the pointer icons still grow.</summary>
     public float MagnifyRange { get; init; } = 156;
-    public float BounceHeight { get; init; } = 34;
+    public float BounceHeight { get; init; } = 14;
     public float BounceSeconds { get; init; } = 0.62f;
 
     /// <summary>Room above the panel for magnified icons, bounces, drags and labels.</summary>

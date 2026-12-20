@@ -677,9 +677,11 @@ internal sealed class DockApp
     public void OpenNew(DockScreen screen, DockEntry e)
     {
         if (e.Kind != EntryKind.App || _tracker?.LaunchPath(e.Key) is not { Length: > 0 } path) return;
+        // An app that hides in the tray is shown by its running copy, not by the one started here.
+        AllowSetForegroundWindow(-1 /* ASFW_ANY */);
         if (path.StartsWith("shell:", StringComparison.OrdinalIgnoreCase)) Shell.Open("explorer.exe", path);
         else Shell.Open(path);
-        screen.Bounce(e.Key, e.Windows.Count == 0 ? 12 : 1);
+        screen.Bounce(e.Key, e.Windows.Count == 0 ? 4 : 1);
     }
 
     public void ShowMenu(DockScreen screen, DockEntry? e, bool windowsOnly = false)
