@@ -32,6 +32,7 @@ jobs:
           $data = "$env:LOCALAPPDATA\LiquidDock"; New-Item -ItemType Directory -Force $data | Out-Null
           $json = @{ Pins = @(@{ Path = "$PWD\fake\Demo.exe"; Name = 'Demo' }); PinsImported = 2 } | ConvertTo-Json -Depth 4
           foreach ($v in 'old', 'new') {
+            [W.U]::SetCursorPos(500, 300) | Out-Null
             [IO.File]::WriteAllText("$data\dock.json", $json)
             $demo = Start-Process fake\app-1.0\Demo.exe -PassThru; Start-Sleep 2
             $note = Start-Process notepad -PassThru; Start-Sleep 2
@@ -39,7 +40,7 @@ jobs:
             Snap "$v-1-before"
             $b = [Windows.Forms.Screen]::PrimaryScreen.Bounds
             # Old shows the app twice, so its icons are 32 px further left.
-            $x = [int]($b.Width / 2) - 104; if ($v -eq 'old') { $x -= 32 }
+            $x = [int]($b.Width / 2) - 168; if ($v -eq 'old') { $x -= 32 }
             $y = $b.Height - 48
             Click $x $y; Start-Sleep -Milliseconds 900; Snap "$v-2-clicked"; Start-Sleep 3
             "RESULT $v behind: front=$(Front) copies=$(@(Get-Process Demo -ErrorAction SilentlyContinue).Count)"
